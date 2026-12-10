@@ -411,7 +411,7 @@ std::vector<ASP<IWidget>>& CRenderer::getOrCreateWidgetsFor(const CSessionLockSu
             } else if (c.type == "shape") {
                 createWidget<CShape>(widgets[surf.m_outputID]);
             } else if (c.type == "image") {
-                createWidget<CImage>(widgets[surf.m_outputID]);
+                createWidget<CImageWidget>(widgets[surf.m_outputID]);
             } else {
                 Log::logger->log(Log::ERR, "Unknown widget type: {}", c.type);
                 continue;

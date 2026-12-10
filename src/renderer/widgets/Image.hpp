@@ -2,8 +2,6 @@
 
 #include "IWidget.hpp"
 #include "../../defines.hpp"
-#include "../../helpers/Color.hpp"
-#include "../../helpers/Math.hpp"
 #include "../../config/ConfigDataValues.hpp"
 #include "../../core/Timer.hpp"
 #include "Shadowable.hpp"
@@ -15,12 +13,12 @@
 struct SPreloadedAsset;
 class COutput;
 
-class CImage : public IWidget {
+class CImageWidget : public IWidget {
   public:
-    CImage() = default;
-    ~CImage();
+    CImageWidget() = default;
+    ~CImageWidget();
 
-    void         registerSelf(const ASP<CImage>& self);
+    void         registerSelf(const ASP<CImageWidget>& self);
 
     virtual void configure(const std::unordered_map<std::string, std::any>& props, const SP<COutput>& pOutput);
     virtual bool draw(const SRenderData& data);
@@ -36,7 +34,7 @@ class CImage : public IWidget {
     void         plantTimer();
 
   private:
-    AWP<CImage>                     m_self;
+    AWP<CImageWidget>               m_self;
 
     CFramebuffer                    imageFB;
 

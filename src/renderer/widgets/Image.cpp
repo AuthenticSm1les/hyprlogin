@@ -10,22 +10,22 @@
 #include <hyprlang.hpp>
 #include <hyprutils/math/Vector2D.hpp>
 
-CImage::~CImage() {
+CImageWidget::~CImageWidget() {
     reset();
 }
 
-void CImage::registerSelf(const ASP<CImage>& self) {
+void CImageWidget::registerSelf(const ASP<CImageWidget>& self) {
     m_self = self;
 }
 
-static void onTimer(AWP<CImage> ref) {
+static void onTimer(AWP<CImageWidget> ref) {
     if (auto PIMAGE = ref.lock(); PIMAGE) {
         PIMAGE->onTimerUpdate();
         PIMAGE->plantTimer();
     }
 }
 
-void CImage::onTimerUpdate() {
+void CImageWidget::onTimerUpdate() {
     if (m_pendingResource) {
         Log::logger->log(Log::WARN, "Trying to update image, but a resource is still pending! Skipping update.");
         return;
@@ -68,7 +68,7 @@ void CImage::onTimerUpdate() {
     g_asyncResourceManager->requestImage(path, m_imageRevision, widget);
 }
 
-void CImage::plantTimer() {
+void CImageWidget::plantTimer() {
 
     if (reloadTime == 0) {
         imageTimer = g_pHyprlock->addTimer(std::chrono::hours(1), [REF = m_self](auto, auto) { onTimer(REF); }, nullptr, true);
@@ -76,7 +76,7 @@ void CImage::plantTimer() {
         imageTimer = g_pHyprlock->addTimer(std::chrono::seconds(reloadTime), [REF = m_self](auto, auto) { onTimer(REF); }, nullptr, false);
 }
 
-void CImage::configure(const std::unordered_map<std::string, std::any>& props, const SP<COutput>& pOutput) {
+void CImageWidget::configure(const std::unordered_map<std::string, std::any>& props, const SP<COutput>& pOutput) {
     reset();
 
     viewport   = pOutput->getViewport();
@@ -99,9 +99,9 @@ void CImage::configure(const std::unordered_map<std::string, std::any>& props, c
         reloadCommand  = std::any_cast<Hyprlang::STRING>(props.at("reload_cmd"));
         onclickCommand = std::any_cast<Hyprlang::STRING>(props.at("onclick"));
     } catch (const std::bad_any_cast& e) {
-        RASSERT(false, "Failed to construct CImage: {}", e.what()); //
+        RASSERT(false, "Failed to construct CImageWidget: {}", e.what()); //
     } catch (const std::out_of_range& e) {
-        RASSERT(false, "Missing propperty for CImage: {}", e.what()); //
+        RASSERT(false, "Missing propperty for CImageWidget: {}", e.what()); //
     }
 
     resourceID = g_asyncResourceManager->requestImage(path, m_imageRevision, nullptr);
@@ -116,7 +116,7 @@ void CImage::configure(const std::unordered_map<std::string, std::any>& props, c
     }
 }
 
-void CImage::reset() {
+void CImageWidget::reset() {
     if (imageTimer) {
         imageTimer->cancel();
         imageTimer.reset();
@@ -135,7 +135,7 @@ void CImage::reset() {
     resourceID        = 0;
 }
 
-bool CImage::draw(const SRenderData& data) {
+bool CImageWidget::draw(const SRenderData& data) {
 
     if (resourceID == 0)
         return false;
@@ -210,7 +210,7 @@ bool CImage::draw(const SRenderData& data) {
     return data.opacity < 1.0;
 }
 
-void CImage::onAssetUpdate(ResourceID id, ASP<CTexture> newAsset) {
+void CImageWidget::onAssetUpdate(ResourceID id, ASP<CTexture> newAsset) {
     m_pendingResource = false;
 
     if (!newAsset)
@@ -228,7 +228,7 @@ void CImage::onAssetUpdate(ResourceID id, ASP<CTexture> newAsset) {
     }
 }
 
-CBox CImage::getBoundingBoxWl() const {
+CBox CImageWidget::getBoundingBoxWl() const {
     if (!imageFB.isAllocated())
         return CBox{};
 
@@ -238,7 +238,7 @@ CBox CImage::getBoundingBoxWl() const {
     };
 }
 
-void CImage::onClick(uint32_t button, bool down, const Vector2D& pos) {
+void CImageWidget::onClick(uint32_t button, bool down, const Vector2D& pos) {
     if (down && !onclickCommand.empty()) {
         if (g_pGreeter->handleInternalCommand(onclickCommand)) // hyprlogin
             return;
@@ -246,7 +246,7 @@ void CImage::onClick(uint32_t button, bool down, const Vector2D& pos) {
     }
 }
 
-void CImage::onHover(const Vector2D& pos) {
+void CImageWidget::onHover(const Vector2D& pos) {
     if (!onclickCommand.empty())
         g_pSeatManager->m_pCursorShape->setShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
 }
