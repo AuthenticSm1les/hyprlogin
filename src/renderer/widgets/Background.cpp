@@ -10,6 +10,7 @@
 #include <chrono>
 #include <hyprlang.hpp>
 #include <filesystem>
+#include <mutex>
 #include <GLES3/gl32.h>
 
 CBackground::CBackground() {
@@ -39,6 +40,32 @@ static std::string runAndGetPath(const std::string& reloadCommand) {
     return path;
 }
 
+static std::string runAndGetPathCached(const std::string& reloadCommand, int reloadTime) {
+    using ImgCache = std::unordered_map<std::string, std::pair<std::chrono::steady_clock::time_point, std::string>>;
+
+    static std::mutex m_mtx;
+    static ImgCache   cache;
+
+    std::scoped_lock  lk(m_mtx);
+    const auto        now = std::chrono::steady_clock::now();
+    const auto        it  = cache.find(reloadCommand);
+
+    if (it != cache.end() && !it->second.second.empty()) {
+        if (reloadTime < 0)
+            return it->second.second;
+
+        const auto ttl = reloadTime == 0 ? 3600 : reloadTime;
+        const auto age = std::chrono::duration_cast<std::chrono::seconds>(now - it->second.first).count();
+        if (age < ttl)
+            return it->second.second;
+    }
+
+    const auto path = runAndGetPath(reloadCommand);
+    if (!path.empty())
+        cache[reloadCommand] = {now, path};
+    return path;
+}
+
 void CBackground::configure(const std::unordered_map<std::string, std::any>& props, const SP<COutput>& pOutput) {
     reset();
 
@@ -61,14 +88,14 @@ void CBackground::configure(const std::unordered_map<std::string, std::any>& pro
         RASSERT(false, "Missing propperty for CBackground: {}", e.what()); //
     }
 
-    viewport     = pOutput->getViewport();
-    outputPort   = pOutput->stringPort;
-    transform    = wlTransformToHyprutils(invertTransform(pOutput->transform));
+    viewport   = pOutput->getViewport();
+    outputPort = pOutput->stringPort;
+    transform  = wlTransformToHyprutils(invertTransform(pOutput->transform));
 
     g_pAnimationManager->createAnimation(0.f, crossFadeProgress, g_pConfigManager->m_AnimationTree.getConfig("fadeIn"));
 
     if (!reloadCommand.empty() && path.empty())
-        path = runAndGetPath(reloadCommand);
+        path = runAndGetPathCached(reloadCommand, reloadTime);
 
     if (!path.empty())
         resourceID = g_asyncResourceManager->requestImage(path, m_imageRevision, nullptr);
@@ -114,11 +141,11 @@ void CBackground::updatePendingAsset() {
 }
 
 const CTexture& CBackground::getPrimaryAssetTex() const {
-    return (blurredFB->isAllocated()) ? blurredFB->m_cTex : *asset;
+    return blurredFB->isAllocated() ? blurredFB->m_cTex : *asset;
 }
 
 const CTexture& CBackground::getPendingAssetTex() const {
-    return (pendingBlurredFB->isAllocated()) ? pendingBlurredFB->m_cTex : *pendingAsset;
+    return pendingBlurredFB->isAllocated() ? pendingBlurredFB->m_cTex : *pendingAsset;
 }
 
 void CBackground::renderRect(CHyprColor color) {
@@ -185,12 +212,14 @@ bool CBackground::draw(const SRenderData& data) {
     if (asset && asset->m_iType == TEXTURE_INVALID) {
         g_asyncResourceManager->unload(asset);
         resourceID = 0;
-        renderRect(color);
+        if (color.a > 0.f)
+            renderRect(color);
         return false;
     }
 
     if (!asset || resourceID == 0) {
-        renderRect(color);
+        if (color.a > 0.f)
+            renderRect(color);
         return !asset && resourceID > 0; // resource not ready
     }
 
@@ -199,20 +228,21 @@ bool CBackground::draw(const SRenderData& data) {
     if (crossFadeProgress->isBeingAnimated()) {
         const auto& PENDINGTEX = getPendingAssetTex();
         g_pRenderer->renderTextureMix(TEXBOX, TEX, PENDINGTEX, 1.0, crossFadeProgress->value(), 0);
-    } else
+    } else {
         g_pRenderer->renderTexture(TEXBOX, TEX, 1, 0);
+    }
 
     return crossFadeProgress->isBeingAnimated() || data.opacity < 1.0;
 }
 
 void CBackground::onAssetUpdate(ResourceID id, ASP<CTexture> newAsset) {
-    if (!newAsset)
+    if (!newAsset) {
         Log::logger->log(Log::ERR, "Background asset update failed, resourceID: {} not available on update!", id);
-    else if (newAsset->m_iType == TEXTURE_INVALID) {
+    } else if (newAsset->m_iType == TEXTURE_INVALID) {
         g_asyncResourceManager->unload(newAsset);
         Log::logger->log(Log::ERR, "New background asset has an invalid texture!");
     } else {
-        pendingAsset = newAsset;
+        pendingAsset = std::move(newAsset);
         crossFadeProgress->setValueAndWarp(0);
         *crossFadeProgress = 1.0;
 
@@ -250,7 +280,7 @@ void CBackground::onReloadTimerUpdate() {
     // Path parsing and early returns
 
     if (!reloadCommand.empty()) {
-        path = runAndGetPath(reloadCommand);
+        path = runAndGetPathCached(reloadCommand, reloadTime);
 
         if (path.empty())
             return;

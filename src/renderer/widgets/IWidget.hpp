@@ -1,8 +1,6 @@
 #pragma once
 
 #include "../../defines.hpp"
-#include "../../helpers/Math.hpp"
-#include "../../core/Seat.hpp"
 #include "../Texture.hpp"
 
 #include <hyprgraphics/resource/resources/TextResource.hpp>

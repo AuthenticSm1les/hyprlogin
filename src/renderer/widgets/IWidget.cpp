@@ -11,7 +11,7 @@
 
 using namespace Hyprutils::String;
 
-#if defined(_LIBCPP_VERSION)
+#ifdef _LIBCPP_VERSION
 #pragma comment(lib, "date-tz")
 #include <date/tz.h>
 namespace std {

@@ -8,7 +8,7 @@
 pkg/
 CMakeCache.txt
 CMakeFiles/
-Makefile
+*akefile
 cmake_install.cmake
 build/
 compile_commands.json
