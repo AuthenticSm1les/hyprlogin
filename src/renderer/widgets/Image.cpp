@@ -6,7 +6,6 @@
 #include "../../helpers/MiscFunctions.hpp"
 #include "../../greeter/Greeter.hpp"
 #include "../../config/ConfigDataValues.hpp"
-#include <cmath>
 #include <hyprlang.hpp>
 #include <hyprutils/math/Vector2D.hpp>
 

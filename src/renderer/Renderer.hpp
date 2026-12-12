@@ -1,6 +1,5 @@
 #pragma once
 
-#include <chrono>
 #include <optional>
 #include "Shader.hpp"
 #include "../defines.hpp"
@@ -36,15 +35,15 @@ class CRenderer {
     void renderTextureMix(const CBox& box, const CTexture& tex, const CTexture& tex2, float a = 1.0, float mixFactor = 0.0, int rounding = 0, std::optional<eTransform> tr = {});
     void blurFB(const CFramebuffer& outfb, SBlurParams params);
 
-    void                                  pushFb(GLint fb);
-    void                                  popFb();
+    void pushFb(GLint fb);
+    void popFb();
 
-    void                                  removeWidgetsFor(OUTPUTID id);
-    void                                  reconfigureWidgetsFor(OUTPUTID id);
+    void removeWidgetsFor(OUTPUTID id);
+    void reconfigureWidgetsFor(OUTPUTID id);
 
-    void                                  startFadeIn();
-    void                                  startFadeOut(bool unlock = false);
-    std::vector<ASP<IWidget>>&            getOrCreateWidgetsFor(const CSessionLockSurface& surf);
+    void startFadeIn();
+    void startFadeOut(bool unlock = false);
+    std::vector<ASP<IWidget>>& getOrCreateWidgetsFor(const CSessionLockSurface& surf);
 
   private:
     widgetMap_t        widgets;
