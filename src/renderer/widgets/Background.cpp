@@ -10,6 +10,7 @@
 #include <chrono>
 #include <hyprlang.hpp>
 #include <filesystem>
+#include <mutex>
 #include <GLES3/gl32.h>
 
 CBackground::CBackground() {
@@ -36,6 +37,30 @@ static std::string runAndGetPath(const std::string& reloadCommand) {
 
     if (path.starts_with("file://"))
         path = path.substr(7);
+    return path;
+}
+
+static std::string runAndGetPathCached(const std::string& reloadCommand, int reloadTime) {
+    static std::mutex                                                                      m_mtx;
+    static std::unordered_map<std::string, std::pair<std::chrono::steady_clock::time_point, std::string>> cache;
+
+    std::scoped_lock lk(m_mtx);
+    const auto       now = std::chrono::steady_clock::now();
+    const auto       it  = cache.find(reloadCommand);
+
+    if (it != cache.end() && !it->second.second.empty()) {
+        if (reloadTime < 0)
+            return it->second.second;
+
+        const auto ttl = reloadTime == 0 ? 3600 : reloadTime;
+        const auto age = std::chrono::duration_cast<std::chrono::seconds>(now - it->second.first).count();
+        if (age < ttl)
+            return it->second.second;
+    }
+
+    const auto path = runAndGetPath(reloadCommand);
+    if (!path.empty())
+        cache[reloadCommand] = {now, path};
     return path;
 }
 
@@ -68,7 +93,7 @@ void CBackground::configure(const std::unordered_map<std::string, std::any>& pro
     g_pAnimationManager->createAnimation(0.f, crossFadeProgress, g_pConfigManager->m_AnimationTree.getConfig("fadeIn"));
 
     if (!reloadCommand.empty() && path.empty())
-        path = runAndGetPath(reloadCommand);
+        path = runAndGetPathCached(reloadCommand, reloadTime);
 
     if (!path.empty())
         resourceID = g_asyncResourceManager->requestImage(path, m_imageRevision, nullptr);
@@ -185,12 +210,14 @@ bool CBackground::draw(const SRenderData& data) {
     if (asset && asset->m_iType == TEXTURE_INVALID) {
         g_asyncResourceManager->unload(asset);
         resourceID = 0;
-        renderRect(color);
+        if (color.a > 0.f)
+            renderRect(color);
         return false;
     }
 
     if (!asset || resourceID == 0) {
-        renderRect(color);
+        if (color.a > 0.f)
+            renderRect(color);
         return !asset && resourceID > 0; // resource not ready
     }
 
@@ -250,7 +277,7 @@ void CBackground::onReloadTimerUpdate() {
     // Path parsing and early returns
 
     if (!reloadCommand.empty()) {
-        path = runAndGetPath(reloadCommand);
+        path = runAndGetPathCached(reloadCommand, reloadTime);
 
         if (path.empty())
             return;
